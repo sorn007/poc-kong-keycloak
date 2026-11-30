@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# APISIX gateway — generate apisix/apisix.yaml จาก template + ขึ้น service (รันซ้ำได้ — idempotent)
+# • inject __REALM_PUBLIC_KEY__ (PEM ดึงจาก Admin API — วิธีเดียวกับที่ setup.sh ทำกับ kong.yml)
+# • secret ใช้ APISIX env interpolation (${{PARTNER_001_CLIENT_SECRET}}) — ค่ามาจาก compose env ไม่ผ่านไฟล์
+# • ไฟล์ generate ถูก gitignore (มี public key ฝังอยู่) — ต้องรัน script นี้ก่อน docker compose up ครั้งแรก
+source "$(dirname "$0")/_lib.sh"
+require_jq
+
+wait_for "Keycloak discovery" "$ISSUER/.well-known/openid-configuration" 180 || exit 1
+
+ADMIN_TOK="$(curl -s "$KC/realms/master/protocol/openid-connect/token" \
+  -d grant_type=password -d client_id=admin-cli \
+  -d username="$KC_BOOTSTRAP_ADMIN_USERNAME" \
+  -d password="$KC_BOOTSTRAP_ADMIN_PASSWORD" | jq -r '.access_token // empty')"
+[ -n "$ADMIN_TOK" ] || { check "admin token (master)" "yes" "no"; exit 1; }
+
+PUBLIC_RAW="$(curl -s "$KC/admin/realms/central/keys" \
+  -H "Authorization: Bearer $ADMIN_TOK" |
+  jq -r '[.keys[] | select(.algorithm == "RS256" and .publicKey != null)][0].publicKey // empty')"
+[ -n "$PUBLIC_RAW" ] || { check "public key ของ realm" "yes" "no"; exit 1; }
+
+# KC คืน base64 ดิบหรือ PEM ก็ได้ — ห่อเป็น PEM มาตรฐาน (วิธีเดียวกับ setup.sh)
+if [[ "$PUBLIC_RAW" == -----* ]]; then
+  PUBLIC_PEM="$PUBLIC_RAW"
+else
+  KEY_B64="$(mktemp)"
+  printf '%s\n' "$PUBLIC_RAW" >"$KEY_B64"
+  PUBLIC_PEM="$( { echo '-----BEGIN PUBLIC KEY-----'; fold -w 64 "$KEY_B64"; echo '-----END PUBLIC KEY-----'; } )"
+  rm -f "$KEY_B64"
+fi
+
+# inject public key — indent 10 ช่อง ต้องลึกกว่า `public_key: |` ที่ 8 ช่อง
+# (block scalar ที่ indent น้อยกว่า key ของมัน = YAML parse พังทันที — บทเรียนจาก spike)
+# ⚠️ match เฉพาะบรรทัด route (`public_key: __REALM_PUBLIC_KEY__`) — ห้าม match กว้าง
+#    เพราะ PEM หลายบรรทัดจะถูกพิมพ์ทับ comment อื่นที่มี marker อยู่ในบรรทัดเดียวกัน
+PEM_FILE="$(mktemp)"
+printf '%s\n' "$PUBLIC_PEM" >"$PEM_FILE"
+awk -v pem10="$(sed 's/^/          /' "$PEM_FILE")" \
+  '{ if ($0 ~ /public_key: __REALM_PUBLIC_KEY__$/) {
+       print "        public_key: |"
+       print pem10
+     } else print }' \
+  apisix/apisix.template.yaml > apisix/apisix.yaml
+rm -f "$PEM_FILE"
+
+# #END ต้องอยู่ท้ายไฟล์เสมอ — ไม่มี = APISIX โหลด config เปล่าแบบเงียบ ๆ (ไม่ error ชัด)
+TAIL="$(tail -1 apisix/apisix.yaml)"
+check "apisix.yaml จบด้วย #END" "yes" "$([ "$TAIL" = "#END" ] && echo yes || echo no)"
+[ "$TAIL" = "#END" ] || exit 1
+
+docker compose up -d apisix >/dev/null 2>&1
+wait_for "APISIX (:9080)" "http://localhost:9080/portal/id" 60 || exit 1
+
+check "apisix.yaml ไม่ถูก git track (generated + ฝัง public key)" "yes" "$(git check-ignore -q apisix/apisix.yaml && echo yes || echo no)"
+check "route oidc ปฏิเสธ request ไม่มี token (401)" "401" \
+  "$(curl -s --max-time 10 -o /dev/null -w '%{http_code}' http://localhost:9080/openapi/oidc/orders)"
+check "route portal/id ผ่าน APISIX ได้ (200)" "200" \
+  "$(curl -s --max-time 10 -o /dev/null -w '%{http_code}' http://localhost:9080/portal/id)"
+
+summary

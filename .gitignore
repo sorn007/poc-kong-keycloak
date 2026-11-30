@@ -15,3 +15,6 @@ node_modules/
 
 # Claude local settings
 .claude/
+
+# APISIX config — generated โดย scripts/setup-apisix.sh (ฝัง public key ของ realm)
+apisix/apisix.yaml
