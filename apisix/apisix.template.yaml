@@ -144,6 +144,7 @@ routes:
               - http://localhost:8080/realms/central
           audience:
             match_with_client_id: true
+            required: true
         required_scopes:
           - orders.read
 

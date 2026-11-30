@@ -53,9 +53,20 @@ if [ "$GATEWAY" = "kong" ]; then
   check "oidc-central: ข้อความระบุ audience mismatch ชัดเจน" "yes" "$(echo "$MSG" | grep -q 'audience mismatch' && echo yes || echo no)"
 else
   # APISIX: ตรวจ scope ก่อน aud (design ข้อจำกัด 3) — assert 403 + JSON .error ระบุเหตุผล
-  check "oidc (apisix): 403 JSON error ระบุเหตุผล (scope/audience)" "yes" "$(echo "$MSG" | jq -e '.error' >/dev/null 2>&1 && echo yes || echo no)"
+  check "oidc (apisix): 403 JSON error ระบุเหตุผล (scope/audience)" "yes" "$(echo "$MSG" | jq -e '.error | test("audience|scopes")' >/dev/null 2>&1 && echo yes || echo no)"
 fi
 
+# --- แยก aud ออกจาก scope: token ที่มี orders.read แต่ aud ผิด (cis-web + optional scope จาก setup-apisix.sh) ---
+# ต้องผ่าน scope แล้วโดน aud — ไม่งั้นการบังคับ aud ที่ gateway จะไม่ถูกพิสูจน์ (Security Rule 1)
+T_CIS_ORDERS="$(pwd_token cis-web cis-user 'openid orders.read' "$CIS_CLIENT_SECRET")"
+check "aud แยกจาก scope: token มี orders.read แต่ aud=cis-api → 403" "403" "$(code -H "Authorization: Bearer $T_CIS_ORDERS" "$GATEWAY_URL/openapi/oidc/orders")"
+if [ "$GATEWAY" = "kong" ]; then
+  check "…Kong: 403 ระบุ audience mismatch" "yes" "$(curl -s -H "Authorization: Bearer $T_CIS_ORDERS" "$GATEWAY_URL/openapi/oidc/orders" --max-time 15 | grep -q 'audience mismatch' && echo yes || echo no)"
+else
+  check "…APISIX: 403 JSON .error ระบุ audience" "yes" "$(curl -s -H "Authorization: Bearer $T_CIS_ORDERS" "$GATEWAY_URL/openapi/oidc/orders" --max-time 15 | jq -re '.error | test("audience")' >/dev/null 2>&1 && echo yes || echo no)"
+fi
+# กระจก: token ที่ aud ถูกแต่ไม่มี orders.read → 403 (พิสูจน์ scope-at-gateway แยกจาก aud)
+# (scope-at-gateway พิสูจน์โดย cis token ด้านบนที่โดน "required scopes" — buyer-web มี orders.read เป็น default scope จึงสร้าง token ไร้ orders.read ไม่ได้)
 # --- Route custom plugin oidc-introspect /openapi/introspect (revoke-aware gateway) ---
 # ตรวจผ่าน Keycloak introspection (RFC 7662) — revoke/disable ที่ Keycloak → gateway ปฏิเสธทันที
 OIDC_INT="$GATEWAY_URL/openapi/introspect/orders"

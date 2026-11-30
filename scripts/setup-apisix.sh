@@ -33,6 +33,13 @@ fi
 # (block scalar ที่ indent น้อยกว่า key ของมัน = YAML parse พังทันที — บทเรียนจาก spike)
 # ⚠️ match เฉพาะบรรทัด route (`public_key: __REALM_PUBLIC_KEY__`) — ห้าม match กว้าง
 #    เพราะ PEM หลายบรรทัดจะถูกพิมพ์ทับ comment อื่นที่มี marker อยู่ในบรรทัดเดียวกัน
+# Docker bind mount ไฟล์ที่ยังไม่มี = สร้าง "directory" แทนไฟล์ (trap บน clone สด / up ก่อน generate)
+# ซ่อมให้อัตโนมัติ: ถอด container ออกจาก mount แล้วลบ directory ทิ้ง
+if [ -d apisix/apisix.yaml ]; then
+  echo "  พบ apisix/apisix.yaml เป็น directory (up ก่อน generate) — ซ่อมให้อัตโนมัติ"
+  docker compose rm -sf apisix >/dev/null 2>&1
+  rmdir apisix/apisix.yaml
+fi
 PEM_FILE="$(mktemp)"
 printf '%s\n' "$PUBLIC_PEM" >"$PEM_FILE"
 awk -v pem10="$(sed 's/^/          /' "$PEM_FILE")" \
@@ -56,5 +63,19 @@ check "route oidc ปฏิเสธ request ไม่มี token (401)" "401" 
   "$(curl -s --max-time 10 -o /dev/null -w '%{http_code}' http://localhost:9080/openapi/oidc/orders)"
 check "route portal/id ผ่าน APISIX ได้ (200)" "200" \
   "$(curl -s --max-time 10 -o /dev/null -w '%{http_code}' http://localhost:9080/portal/id)"
+
+# test-support: ผูก optional scope orders.read ให้ cis-web — เพื่อ mint token "scope ถูกแต่ aud ผิด"
+# สำหรับ check แยก aud ของ openapi-test (precedent: setup-stt.sh ผูก stt-bridge) · idempotent
+AUTH="Authorization: Bearer $ADMIN_TOK"
+CSID="$(curl -s "$KC/admin/realms/central/clients?clientId=cis-web" -H "$AUTH" | jq -r '.[0].id // empty')"
+ORDSID="$(curl -s "$KC/admin/realms/central/client-scopes" -H "$AUTH" | jq -r '.[] | select(.name=="orders.read") | .id' | head -1)"
+[ -n "$CSID" ] && [ -n "$ORDSID" ] || { check "ได้ id ของ cis-web/orders.read" "yes" "no"; exit 1; }
+HAS="$(curl -s "$KC/admin/realms/central/clients/$CSID/optional-client-scopes" -H "$AUTH" | jq -r --arg s "$ORDSID" '[.[].id] | index($s) != null')"
+if [ "$HAS" = "true" ]; then
+  check "cis-web มี optional scope orders.read แล้ว (test-support)" "yes" "yes"
+else
+  CODE="$(curl -s -o /dev/null -w "%{http_code}" -X PUT "$KC/admin/realms/central/clients/$CSID/optional-client-scopes/$ORDSID" -H "$AUTH")"
+  check "ผูก optional scope orders.read ให้ cis-web (PUT 204)" "204" "$CODE"
+fi
 
 summary

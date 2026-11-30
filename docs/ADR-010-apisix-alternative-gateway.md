@@ -14,7 +14,7 @@ Repo นี้เป็น template สาธารณะ — ผู้นำไ
 
 ## การตัดสินใจ
 
-เลือก **C** — APISIX โหมด **standalone file-driven** (`role: data_plane` + `config_provider: yaml` — ไม่มี etcd, ไม่มี Admin API เทียบเท่า Kong DB-less) โดย **ไม่แตะ service/SDK/Keycloak เลย** (ADR-008 ทำให้ service ตรวจ token เอง — gateway จึงสลับได้โดยไม่แตะโค้ดแอป)
+เลือก **C** — APISIX โหมด **standalone file-driven** (image pin: `apache/apisix:3.21.0-debian` — plugins block เป็น replace-not-merge และ `claim_validator.audience` semantics ผูกกับเวอร์ชัน จึง pin จริง) (`role: data_plane` + `config_provider: yaml` — ไม่มี etcd, ไม่มี Admin API เทียบเท่า Kong DB-less) โดย **ไม่แตะ service/SDK/Keycloak เลย** (ADR-008 ทำให้ service ตรวจ token เอง — gateway จึงสลับได้โดยไม่แตะโค้ดแอป)
 
 ### ตารางเทียบ (ผลจาก spike + implement จริง)
 
@@ -24,7 +24,7 @@ Repo นี้เป็น template สาธารณะ — ผู้นำไ
 | JWT signature+iss ที่ gateway | ในตัว (jwt plugin) | ในตัว (openid-connect bearer + valid_issuers) ✓ | |
 | **aud + scope บังคับที่ gateway** | **เขียนเอง** (oidc-central) | **ในตัว** (`claim_validator.audience.match_with_client_id` + `required_scopes`) ✓ | แต่ (a) `aud` เทียบได้แค่กับ `client_id` ของ plugin — POC ตั้ง `client_id: buyer-api` (ชื่อ API) แทนชื่อ client จริง (semantic ที่ยอมรับได้ใน bearer-only mode) (b) **ตรวจ scope ก่อน aud** — ข้อความ 403 จึงบอก scope ก่อน |
 | introspection + cache + fail-closed | เขียนเอง (oidc-introspect) | ในตัว (`introspection_endpoint` + `introspection_interval`) ✓ — cache 10s, ล่ม → 503 | |
-| Central API Key + gateway-trust headers | เขียนเอง (central-apikey) | **เขียนเอง** (port 111 บรรทัด — contract เดิมทุกพฤติกรรม: validate endpoint/cache 15s/503/401/403/trust headers) | ของเฉพาะ POC — gateway ไหนก็ต้องเขียน |
+| Central API Key + gateway-trust headers | เขียนเอง (central-apikey) | **เขียนเอง** (port — ไฟล์จริง 116 บรรทัด — contract เดิมทุกพฤติกรรม: validate endpoint/cache 15s/503/401/403/trust headers) | ของเฉพาะ POC — gateway ไหนก็ต้องเขียน |
 | JWKS live + kid rotation ที่ gateway | เขียนเอง ✓ | ❌ ไม่ได้ใน topology นี้ | discovery ชี้ `localhost:8080` (KC_HOSTNAME) ซึ่ง container ไปไม่ถึง + schema ไม่มี `jwks_uri` override → ใช้ `public_key` ฝัง (rotation = re-run setup เหมือน Kong) |
 | metrics | ในตัว (:8100 status listener) | ⚠️ **open item** — public-api + global rule ยังตอบ 404 ใน minimal standalone | ยังไม่ block งาน — Kong คงเป็นฝั่ง metrics |
 
@@ -42,7 +42,7 @@ Repo นี้เป็น template สาธารณะ — ผู้นำไ
 
 | ชุด | Kong | APISIX |
 | --- | ---- | ------ |
-| `openapi-test.sh` (31) | 31/31 | 31/31 (metrics เป็น open item) |
+| `openapi-test.sh` (33 — รวม 2 checks แยก aud/scope ที่ gateway) | 33/33 | 33/33 (metrics เป็น open item) |
 | `claw-test.sh` (43) | 43/43 | 43/43 |
 | ชุดอื่น 9 ชุด (ไม่ผ่าน gateway) | 127/127 | ไม่เกี่ยว |
 | `setup-apisix.sh` | — | 4/4 (รันซ้ำได้) |
