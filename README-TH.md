@@ -145,6 +145,10 @@ poc-kong-keycloak/
 │   └── custom/                      ← Custom Kong plugins (Lua) แบบ thin + shared lib:
 │                                        kong/lib/central_common/ (cache/http/req/claims/resp/jwks — ADR-006)
 │                                        kong/plugins/ · oidc-central · oidc-introspect · central-apikey
+├── apisix/                          ← APISIX gateway (ทางเลือกของ Kong, :9080 — ADR-010):
+│   ├── apisix.template.yaml         ← template ของ routes — setup-apisix.sh generate เป็น apisix/apisix.yaml (gitignored)
+│   ├── config.yaml                  ← standalone file-driven: data_plane + yaml provider (ไม่มี etcd)
+│   └── custom/apisix/plugins/       ← central-apikey.lua (port ของ Kong plugin — contract เดียวกัน)
 ├── packages/                        ← library กลางที่ service ใช้ร่วมกัน (ADR-008):
 │   ├── auth-nestjs/                 ← @central/auth-nestjs — Central Auth SDK สำหรับ NestJS
 │   │                                  (guards, verifiers, gateway-trust, ticket liveness, API key)
@@ -165,7 +169,8 @@ poc-kong-keycloak/
 │   ├── openapi-test.sh              ← Phase 6-7 + Kong extensions: jwt/key-auth/rate-limit/cors/size + custom oidc plugins + portal routes
 │   ├── revocation-test.sh           ← Phase 8: introspect/revoke/disable
 │   ├── dual-validation-test.sh      ← Phase 9: legacy + central + token นอก allowlist
-│   └── setup-claw.sh / claw-test.sh ← SPA (claw-web + Login SDK): ตั้งค่า client + E2E
+│   ├── setup-claw.sh / claw-test.sh ← SPA (claw-web + Login SDK): ตั้งค่า client + E2E
+│   └── setup-apisix.sh              ← gateway ทางเลือก (APISIX :9080) — รันซ้ำได้
 └── docs/
     ├── test-results.md              ← บันทึกผลทดสอบแต่ละ Scenario
     ├── migration-plan.md            ← แผน Migration Option A/B สู่ Production
@@ -225,7 +230,7 @@ Service ระบุเฉพาะ "ตัวตนของตัวเอง"
 | 12 | Central API Keys (ออก key ผูก scope จาก ID Portal) + custom Kong plugins (gateway OIDC/introspection) + MCP Server + portal routing + i18n EN/ไทย | `openapi-test.sh` 31/31 · `mcp-test.sh` 12/12 | ✅ |
 | 13 | แอปในเบราว์เซอร์ (SPA `claw-web`) + Login SDK (`@central/login-js`): Authorization Code + PKCE S256 ฝั่งเบราว์เซอร์ · token ในหน่วยความจำ · เรียก Buyer API ผ่าน Kong | `setup-claw.sh` 13/13 · `claw-test.sh` 43/43 · browser journey จริง 17/17 | ✅ |
 
-> **สถานะ (2026-11-26):** ทดสอบครบทุก Phase แล้ว — **16 scripts, 213/213 checks PASS จาก 12 test suites** (sweep ครบบน store backend **Redis**: smoke/SSO/openapi/MCP/revocation/dual-validation/mobile/CIBA/Fintech/STT v2/SPA — รายละเอียด + สิ่งที่พบที่ [docs/test-results.md](docs/test-results.md)) · **ผล audit ซอร์สโค้ด** ตอบคำถาม reviewer 4 ข้อ (ticket broker/restart, session guard, STT atomic, token exchange): [docs/SECURITY-AUDIT.md](docs/SECURITY-AUDIT.md) — gap "restart = kick session ทุกคน" ปิดแล้วด้วย `STORE_BACKEND=redis` (พิสูจน์ด้วย restart test จริง) เหลือเฉพาะ browser demo ด้วยมือ (checklist ใน test-results §3) และเคส Tenant reject เมื่อ tenant ไม่ใช่ hardcoded (⚠️ ดู §1 ข้อ 7)
+> **สถานะ (2026-11-30):** ทดสอบครบทุก Phase แล้ว — **17 scripts, 244/244 checks PASS จาก 12 test suites บน gateway สองตัว** (Kong :8000 = 170/170 · APISIX :9080 = 74/74 — ชุดเดียวกัน เลือกด้วย `GATEWAY=kong|apisix`) (sweep ครบบน store backend **Redis**: smoke/SSO/openapi/MCP/revocation/dual-validation/mobile/CIBA/Fintech/STT v2/SPA — รายละเอียด + สิ่งที่พบที่ [docs/test-results.md](docs/test-results.md)) · **ผล audit ซอร์สโค้ด** ตอบคำถาม reviewer 4 ข้อ (ticket broker/restart, session guard, STT atomic, token exchange): [docs/SECURITY-AUDIT.md](docs/SECURITY-AUDIT.md) — gap "restart = kick session ทุกคน" ปิดแล้วด้วย `STORE_BACKEND=redis` (พิสูจน์ด้วย restart test จริง) เหลือเฉพาะ browser demo ด้วยมือ (checklist ใน test-results §3) และเคส Tenant reject เมื่อ tenant ไม่ใช่ hardcoded (⚠️ ดู §1 ข้อ 7)
 
 ## 7. วิธีรัน (เมื่อ Scaffold แล้ว)
 
@@ -257,6 +262,8 @@ bash scripts/setup-stt.sh               # STT v2: scope stt-bridge + cis-web con
 bash scripts/stt-test.sh                # STT v2: โอน session ข้ามแอป Buyer/CIS/Fintech + dest binding + Token Exchange
 bash scripts/mcp-test.sh                # MCP server (Streamable HTTP): apikey auth + scope-gated tools
 bash scripts/setup-claw.sh              # SPA: public client claw-web บังคับ PKCE S256 (idempotent)
+bash scripts/setup-apisix.sh            # gateway ทางเลือก: APISIX :9080 (standalone ไม่มี etcd) — idempotent
+GATEWAY=apisix bash scripts/openapi-test.sh   # ยิงชุดเดิมใส่ APISIX (74 checks ฝั่งนี้)
 docker compose up -d claw-web           # static SPA ที่ :3060 (build Login SDK ภายใน image)
 bash scripts/claw-test.sh               # SPA E2E: PKCE บังคับ, login ผ่าน Central ID, Kong 200/201, refresh, logout
 # ตรวจในเบราว์เซอร์จริง (Edge ผ่าน Playwright) — พิสูจน์ว่า SDK ทำงานใต้ CSP ของแอป:
@@ -312,6 +319,7 @@ docker compose ps
 | MCP tools/call `create_order` ด้วย key read-only | Tool error ระบุ `orders.write` |
 | API key ถูก revoke ที่ ID Portal | Kong gateway ปฏิเสธหลัง cache หมด |
 | เปิด Portal ผ่าน Kong (`/portal/…`) | Served ผ่าน gateway · SSO cookie (host-wide) ยังใช้ได้ |
+| ชุดเดิมยิงใส่ APISIX (`GATEWAY=apisix`) | pass/fail เดิม — assertion แยกเฉพาะ metrics และข้อความ 403 |
 | SPA: authorize ไม่มี PKCE (หรือใช้ `plain`) | ถูกปฏิเสธที่ authorization endpoint — ไม่ออก code ไม่เข้าหน้า login |
 | SPA เข้าสู่ระบบด้วย `@central/login-js` → เรียก Buyer API ผ่าน Kong | 200 / 201 ด้วย Bearer token ที่แลกในเบราว์เซอร์ (ไม่มี client secret) |
 

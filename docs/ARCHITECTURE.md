@@ -20,6 +20,8 @@ flowchart TB
 
     subgraph GW["Kong Gateway OSS :8000 (DB-less)"]
         direction TB
+        AX["APISIX :9080 (ทางเลือก — standalone)<br/>openid-connect (aud/scope ในตัว) · key-auth · limit-count<br/>client-control · central-apikey (custom Lua)"]
+        direction TB
         K1["oidc-central<br/>JWKS + aud + scope"]
         K2["oidc-introspect<br/>RFC 7662 revoke-aware"]
         K3["central-apikey<br/>Central API Key + scope"]
@@ -308,6 +310,7 @@ flowchart LR
 | Introspection gateway | `openapi-test.sh` (ส่วน introspect) | รวมใน 31 | ADR-005 | revoke-aware |
 | Mobile PKCE | `mobile-test.sh` | 12 | — | RFC 8252 + rotation |
 | Browser SPA + Login SDK | `claw-test.sh` · `claw.mjs` (Edge จริง) | 43 · 17 | ADR-009 | PKCE บังคับ · token ในหน่วยความจำ |
+| APISIX gateway (ทางเลือก Kong) | `setup-apisix.sh` + `openapi-test.sh`/`claw-test.sh` (GATEWAY=apisix) | 4 · 31 · 43 | ADR-010 | standalone file-driven · central-apikey Lua |
 | SPA client (claw-web) | `setup-claw.sh` | 13 | ADR-009 | public + PKCE S256 + webOrigins |
 
 ---
@@ -320,6 +323,6 @@ flowchart LR
 - **JWT limitation:** revoke/disable แล้ว access token เดิม valid ถึง exp — ปลายทางที่ตรวจด้วย introspection (route introspect) ปิดจุดนี้ได้
 - **production hardening ที่ยังไม่อยู่ใน POC:** backchannel logout, HA, WAF, mTLS, per-key quota
 
-รายละเอียดทั้งหมด (รวมสิ่งที่เจอจริงระหว่างทำ): [test-results.md](test-results.md) findings 1–65 · ADR-001..009
+รายละเอียดทั้งหมด (รวมสิ่งที่เจอจริงระหว่างทำ): [test-results.md](test-results.md) findings 1–66 · ADR-001..010
 
 > 🔎 **SPOF / คอขวด / แผน HA (Redis, Keycloak HA, Kong multi-node):** [SPoF-ANALYSIS.md](SPoF-ANALYSIS.md)

@@ -152,6 +152,10 @@ poc-kong-keycloak/
 │       └── kong/plugins/                ├── oidc-central    (thin: JWKS + aud/scope at the gateway)
 │                                      ├── oidc-introspect (thin: RFC 7662 introspection — revoke-aware)
 │                                      └── central-apikey  (thin: Central API Key + scope enforcement)
+├── apisix/                          ← APISIX gateway (alternative to Kong, :9080 — ADR-010):
+│   ├── apisix.template.yaml         ← routes template — setup-apisix.sh generates apisix/apisix.yaml (gitignored)
+│   ├── config.yaml                  ← standalone file-driven: data_plane + yaml provider (no etcd)
+│   └── custom/apisix/plugins/       ← central-apikey.lua (port of the Kong plugin — same contract)
 ├── packages/                        ← shared libraries used by services (ADR-008):
 │   ├── auth-nestjs/                 ← @central/auth-nestjs — Central Auth SDK for NestJS
 │   │                                  (guards, verifiers, gateway-trust, ticket liveness, API key)
@@ -186,7 +190,8 @@ poc-kong-keycloak/
 │   ├── setup-fintech.sh / fintech-test.sh ← Embedded Login + brute force
 │   ├── setup-stt.sh / stt-test.sh   ← STT cross-app + SSO ticket + global logout
 │   ├── mcp-test.sh                  ← MCP server: apikey auth + scope-gated tools
-│   └── setup-claw.sh / claw-test.sh ← SPA (claw-web + Login SDK): client config + E2E
+│   └── setup-apisix.sh              ← alternative gateway (APISIX :9080) — idempotent
+│   ├── setup-claw.sh / claw-test.sh ← SPA (claw-web + Login SDK): client config + E2E
 ├── tools/screenshots/               ← Playwright scripts that regenerate docs/screenshots
 └── docs/
     ├── test-results.md              ← per-scenario test log (Thai)
@@ -255,7 +260,7 @@ fetch(`${kongUrl}/openapi/oidc/orders`, { headers: { Authorization: `Bearer ${lo
 | 12 | Central API Keys (scope-bound, minted at the ID Portal) + custom Kong plugins (gateway OIDC/introspection) + MCP Server + portal routing + EN/TH i18n | `openapi-test.sh` 31/31 · `mcp-test.sh` 12/12 | ✅ |
 | 13 | Browser SPA (`claw-web`) + Login SDK (`@central/login-js`): Authorization Code + PKCE S256 in the browser, in-memory tokens, Buyer API through Kong | `setup-claw.sh` 13/13 · `claw-test.sh` 43/43 · real-browser journey 17/17 | ✅ |
 
-> **Status (2026-11-26):** all phases tested — **16 scripts, 213/213 checks PASS across 12 test suites** (full sweep on the **Redis store backend**: smoke/SSO/openapi/MCP/revocation/dual-validation/mobile/CIBA/Fintech/STT v2/SPA — details in [docs/test-results.md](docs/test-results.md), Thai). **Security audit** answering the reviewer's 4 implementation questions (ticket broker storage/atomic revocation/restart, session guard coverage, STT atomic consume, token exchange authorization): [docs/SECURITY-AUDIT.md](docs/SECURITY-AUDIT.md) — restart-survival gap closed with `STORE_BACKEND=redis` (AOF persistence proven by restart test). Remaining known gaps: manual browser demo checklist (test-results §3) and the tenant-rejection case when tenant isn't hardcoded (⚠️ see §1 item 7 of that file).
+> **Status (2026-11-30):** all phases tested — **17 scripts, 244/244 checks PASS across 12 test suites on two gateways** (Kong :8000 = 170/170 · APISIX :9080 = 74/74 — same suites, gateway chosen with `GATEWAY=kong|apisix`) (full sweep on the **Redis store backend**: smoke/SSO/openapi/MCP/revocation/dual-validation/mobile/CIBA/Fintech/STT v2/SPA — details in [docs/test-results.md](docs/test-results.md), Thai). **Security audit** answering the reviewer's 4 implementation questions (ticket broker storage/atomic revocation/restart, session guard coverage, STT atomic consume, token exchange authorization): [docs/SECURITY-AUDIT.md](docs/SECURITY-AUDIT.md) — restart-survival gap closed with `STORE_BACKEND=redis` (AOF persistence proven by restart test). Remaining known gaps: manual browser demo checklist (test-results §3) and the tenant-rejection case when tenant isn't hardcoded (⚠️ see §1 item 7 of that file).
 
 ## 7. How to run
 
@@ -287,6 +292,8 @@ bash scripts/setup-stt.sh               # STT: stt-bridge scope + confidential c
 bash scripts/stt-test.sh                # STT: cross-app session transfer + dest binding + global logout
 bash scripts/mcp-test.sh                # MCP server (Streamable HTTP): apikey auth + scope-gated tools
 bash scripts/setup-claw.sh              # SPA: public client claw-web with PKCE S256 enforced (idempotent)
+bash scripts/setup-apisix.sh            # alternative gateway: APISIX :9080 (standalone, no etcd) — idempotent
+GATEWAY=apisix bash scripts/openapi-test.sh   # run the same suite against APISIX (74 checks on this gateway)
 docker compose up -d claw-web           # static SPA on :3060 (builds the Login SDK inside the image)
 bash scripts/claw-test.sh               # SPA E2E: PKCE enforced, sign-in via Central ID, Kong 200/201, refresh, logout
 # browser check (Edge via Playwright) — proves the SDK works under the app CSP:
@@ -353,6 +360,7 @@ docker compose ps
 | MCP tools/list with a read-only key | `create_order` hidden (scope-filtered) |
 | MCP tools/call `create_order` with a read-only key | Tool error citing `orders.write` |
 | API key revoked at the ID Portal | Kong gateway rejects it after the cache TTL |
+| Same suites against APISIX (`GATEWAY=apisix`) | Same pass/fail — gateway-specific assertions only for metrics and the 403 message text |
 | Portal opened through Kong (`/portal/…`) | Served via the gateway; host-wide SSO cookie still works |
 | SPA: authorize request without PKCE (or with `plain`) | Rejected at the authorization endpoint — no code issued, no login page |
 | SPA signs in with `@central/login-js` → calls Buyer API through Kong | 200 / 201 with a Bearer token minted in the browser (no client secret) |
