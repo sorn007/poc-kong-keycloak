@@ -1,6 +1,8 @@
 apisix:
   node_listen:
     - port: 9080
+  # custom plugin (central-apikey) — โครง dir ต้องมี apisix/plugins/ ต่อท้าย path นี้
+  extra_lua_path: /usr/local/custom/?.lua
 deployment:
   role: data_plane
   role_data_plane:

@@ -2,6 +2,121 @@
 # • public key ของ realm ถูก inject โดย setup script (indent 10 ช่อง — ต้องลึกกว่า key ของมัน)
 # • ${{PARTNER_001_CLIENT_SECRET}} อ่านจาก env ของ container (compose) — ไม่ hardcode
 # • ไฟล์ที่ generate ต้องจบด้วย #END เสมอ (ไม่มี #END = APISIX ไม่โหลด config)
+
+# ชุด plugin ที่เปิดใช้ — top-level block นี้ "แทนที่" default ทั้งชุด (replace ไม่ merge) จึงต้อง list ครบ
+# + central-apikey (custom — code ที่ apisix/custom ผ่าน extra_lua_path ใน config.yaml)
+plugins:
+  - name: acl
+  - name: ai
+  - name: ai-aliyun-content-moderation
+  - name: ai-aws-content-moderation
+  - name: ai-cache
+  - name: ai-lakera-guard
+  - name: ai-prompt-decorator
+  - name: ai-prompt-guard
+  - name: ai-prompt-template
+  - name: ai-proxy
+  - name: ai-proxy-multi
+  - name: ai-rag
+  - name: ai-rate-limiting
+  - name: ai-request-rewrite
+  - name: api-breaker
+  - name: attach-consumer-label
+  - name: authz-casbin
+  - name: authz-casdoor
+  - name: authz-keycloak
+  - name: aws-lambda
+  - name: azure-functions
+  - name: basic-auth
+  - name: body-transformer
+  - name: cas-auth
+  - name: chaitin-waf
+  - name: clickhouse-logger
+  - name: client-control
+  - name: consumer-restriction
+  - name: cors
+  - name: csrf
+  - name: data-mask
+  - name: datadog
+  - name: degraphql
+  - name: dingtalk-auth
+  - name: echo
+  - name: elasticsearch-logger
+  - name: example-plugin
+  - name: ext-plugin-post-req
+  - name: ext-plugin-post-resp
+  - name: ext-plugin-pre-req
+  - name: fault-injection
+  - name: feishu-auth
+  - name: file-logger
+  - name: forward-auth
+  - name: google-cloud-logging
+  - name: graphql-limit-count
+  - name: graphql-proxy-cache
+  - name: grpc-transcode
+  - name: grpc-web
+  - name: gzip
+  - name: hmac-auth
+  - name: http-dubbo
+  - name: http-logger
+  - name: inspect
+  - name: ip-restriction
+  - name: jwe-decrypt
+  - name: jwt-auth
+  - name: kafka-logger
+  - name: kafka-proxy
+  - name: key-auth
+  - name: lago
+  - name: ldap-auth
+  - name: ldap-auth-advanced
+  - name: limit-conn
+  - name: limit-count
+  - name: limit-req
+  - name: loggly
+  - name: loki-logger
+  - name: mocking
+  - name: multi-auth
+  - name: oas-validator
+  - name: opa
+  - name: openapi-to-mcp
+  - name: openfunction
+  - name: openid-connect
+  - name: openwhisk
+  - name: prometheus
+  - name: proxy-buffering
+  - name: proxy-cache
+  - name: proxy-control
+  - name: proxy-mirror
+  - name: proxy-rewrite
+  - name: public-api
+  - name: real-ip
+  - name: redirect
+  - name: referer-restriction
+  - name: request-decompress
+  - name: request-id
+  - name: request-validation
+  - name: response-rewrite
+  - name: rocketmq-logger
+  - name: saml-auth
+  - name: serverless-post-function
+  - name: serverless-pre-function
+  - name: skywalking-logger
+  - name: sls-logger
+  - name: splunk-hec-logging
+  - name: syslog
+  - name: tcp-logger
+  - name: tencent-cloud-cls
+  - name: traffic-label
+  - name: traffic-split
+  - name: ua-restriction
+  - name: udp-logger
+  - name: uri-blocker
+  - name: websocket-proxy
+  - name: wolf-rbac
+  - name: workflow
+  - name: zipkin
+  - name: central-apikey
+
 routes:
   # เทียบเท่า oidc-central ของ Kong: ตรวจลายเซ็น (public_key) + iss + aud + scope ที่ gateway
   # (aud ตรวจด้วยเทคนิค client_id=buyer-api + match_with_client_id — ดู ADR ที่จะเขียนต่อจาก spike)
@@ -140,6 +255,22 @@ routes:
   - uri: /apisix/prometheus/metrics
     plugins:
       public-api: {}
+
+# Central API Key — plugin เขียนเอง (apisix/custom) · ส่ง path เต็มให้ upstream (เทียบ strip_path:false ของ Kong)
+  - uri: /openapi/apikey/orders
+    upstream:
+      nodes:
+        "buyer-api:3000": 1
+      type: roundrobin
+    plugins:
+      cors: {}
+      central-apikey:
+        validation_url: http://central-id:3000/apikeys/validate
+        gateway_secret: ${{GATEWAY_SECRET}}
+        key_names: apikey,X-API-Key
+        read_scope: orders.read
+        write_scope: orders.write
+        cache_ttl: 15
 
 # prometheus ต้องถูก instantiate ผ่าน global rule ก่อน ค่อยให้ public-api route เปิด endpoint
 global_rules:

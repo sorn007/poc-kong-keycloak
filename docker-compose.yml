@@ -275,6 +275,7 @@ services:
     container_name: poc-apisix
     environment:
       PARTNER_001_CLIENT_SECRET: ${PARTNER_001_CLIENT_SECRET}
+      GATEWAY_SECRET: ${GATEWAY_SECRET}
     ports:
       - "9080:9080"
     volumes:
