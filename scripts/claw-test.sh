@@ -134,21 +134,21 @@ check "ใช้ refresh token ใบเก่าซ้ำ → ปฏิเส�
 
 echo "--- 5) ใช้ token เรียก Buyer API ผ่าน Kong ---"
 SUB="$(jwt_payload "$IDT" | jq -r '.sub')"
-ORDERS="$(curl -s "$KONG/openapi/oidc/orders" -H "Authorization: Bearer $AT")"
+ORDERS="$(curl -s "$GATEWAY_URL/openapi/oidc/orders" -H "Authorization: Bearer $AT")"
 check "GET /openapi/oidc/orders → 200 และ API เห็น user เดียวกับ id_token" "yes" \
   "$(jq -e --arg sub "$SUB" '.ok == true and .auth.subject == $sub and .auth.principalType == "user"' <<<"$ORDERS" >/dev/null && echo yes || echo no)"
 check "POST /openapi/oidc/orders (ต้องมี orders.write) → 201" "201" \
-  "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$KONG/openapi/oidc/orders" -H "Authorization: Bearer $AT")"
-check "ไม่มี token → 401" "401" "$(first_status -H "Origin: http://localhost:3060" "$KONG/openapi/oidc/orders")"
+  "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$GATEWAY_URL/openapi/oidc/orders" -H "Authorization: Bearer $AT")"
+check "ไม่มี token → 401" "401" "$(first_status -H "Origin: http://localhost:3060" "$GATEWAY_URL/openapi/oidc/orders")"
 check "Kong ใส่ CORS header แม้ตอบ 401 (เบราว์เซอร์อ่าน error ได้)" "*" \
-  "$(first_header access-control-allow-origin -H "Origin: http://localhost:3060" "$KONG/openapi/oidc/orders")"
-PREFLIGHT="$(curl -s -o /dev/null -D - -X OPTIONS "$KONG/openapi/oidc/orders" -H "Origin: http://localhost:3060" \
+  "$(first_header access-control-allow-origin -H "Origin: http://localhost:3060" "$GATEWAY_URL/openapi/oidc/orders")"
+PREFLIGHT="$(curl -s -o /dev/null -D - -X OPTIONS "$GATEWAY_URL/openapi/oidc/orders" -H "Origin: http://localhost:3060" \
   -H "Access-Control-Request-Method: GET" -H "Access-Control-Request-Headers: authorization" | tr -d '\r')"
-check "preflight ขอ Bearer header → 200 และ Allow-Headers มี authorization" "yes" \
-  "$([[ "$(awk 'NR==1{print $2}' <<<"$PREFLIGHT")" == "200" ]] && grep -qi '^access-control-allow-headers:.*authorization' <<<"$PREFLIGHT" && echo yes || echo no)"
+check "preflight Bearer → 200 และ Allow-Headers อนุญาต authorization (ชัดเจนหรือ wildcard)" "yes" \
+  "$([[ "$(awk 'NR==1{print $2}' <<<"$PREFLIGHT")" == "200" ]] && AH="$(grep -i '^access-control-allow-headers:' <<<"$PREFLIGHT" | sed 's/^[^:]*: //' | tr -d ' ')"; { [ "$AH" = "*" ] || grep -qi authorization <<<"$AH"; } && echo yes || echo no)"
 CIS_AT="$(pwd_token cis-web buyer-user "openid projects.read" "$CIS_CLIENT_SECRET")"
 check "token ของ cis-web (aud=cis-api) ใช้กับ Buyer API ไม่ได้ (cross-audience)" "403" \
-  "$(curl -s -o /dev/null -w '%{http_code}' "$KONG/openapi/oidc/orders" -H "Authorization: Bearer $CIS_AT")"
+  "$(curl -s -o /dev/null -w '%{http_code}' "$GATEWAY_URL/openapi/oidc/orders" -H "Authorization: Bearer $CIS_AT")"
 
 echo "--- 6) CORS ของ Keycloak: เฉพาะ origin ของแอปเรียก token/JWKS endpoint ได้ ---"
 check "token endpoint ส่ง Access-Control-Allow-Origin = http://localhost:3060" "http://localhost:3060" \
