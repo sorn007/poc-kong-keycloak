@@ -230,7 +230,7 @@ Service ระบุเฉพาะ "ตัวตนของตัวเอง"
 | 12 | Central API Keys (ออก key ผูก scope จาก ID Portal) + custom Kong plugins (gateway OIDC/introspection) + MCP Server + portal routing + i18n EN/ไทย | `openapi-test.sh` 31/31 · `mcp-test.sh` 12/12 | ✅ |
 | 13 | แอปในเบราว์เซอร์ (SPA `claw-web`) + Login SDK (`@central/login-js`): Authorization Code + PKCE S256 ฝั่งเบราว์เซอร์ · token ในหน่วยความจำ · เรียก Buyer API ผ่าน Kong | `setup-claw.sh` 13/13 · `claw-test.sh` 43/43 · browser journey จริง 17/17 | ✅ |
 
-> **สถานะ (2026-11-30):** ทดสอบครบทุก Phase แล้ว — **17 scripts, 291/291 checks PASS จาก 12 test suites บน gateway สองตัว** (215/215 บน Kong :8000 ครบทุกชุด · 76/76 เมื่อชุดที่ผ่าน gateway ยิงซ้ำใส่ APISIX :9080 — เลือกด้วย `GATEWAY=kong|apisix`) (sweep ครบบน store backend **Redis**: smoke/SSO/openapi/MCP/revocation/dual-validation/mobile/CIBA/Fintech/STT v2/SPA — รายละเอียด + สิ่งที่พบที่ [docs/test-results.md](docs/test-results.md)) · **ผล audit ซอร์สโค้ด** ตอบคำถาม reviewer 4 ข้อ (ticket broker/restart, session guard, STT atomic, token exchange): [docs/SECURITY-AUDIT.md](docs/SECURITY-AUDIT.md) — gap "restart = kick session ทุกคน" ปิดแล้วด้วย `STORE_BACKEND=redis` (พิสูจน์ด้วย restart test จริง) เหลือเฉพาะ browser demo ด้วยมือ (checklist ใน test-results §3) และเคส Tenant reject เมื่อ tenant ไม่ใช่ hardcoded (⚠️ ดู §1 ข้อ 7)
+> **สถานะ (2026-11-30):** ทดสอบครบทุก Phase แล้ว — **17 scripts, 293/293 checks PASS จาก 12 test suites บน gateway สองตัว** (216/216 บน Kong :8000 ครบทุกชุด · 77/77 เมื่อชุดที่ผ่าน gateway ยิงซ้ำใส่ APISIX :9080 — เลือกด้วย `GATEWAY=kong|apisix`) (sweep ครบบน store backend **Redis**: smoke/SSO/openapi/MCP/revocation/dual-validation/mobile/CIBA/Fintech/STT v2/SPA — รายละเอียด + สิ่งที่พบที่ [docs/test-results.md](docs/test-results.md)) · **ผล audit ซอร์สโค้ด** ตอบคำถาม reviewer 4 ข้อ (ticket broker/restart, session guard, STT atomic, token exchange): [docs/SECURITY-AUDIT.md](docs/SECURITY-AUDIT.md) — gap "restart = kick session ทุกคน" ปิดแล้วด้วย `STORE_BACKEND=redis` (พิสูจน์ด้วย restart test จริง) เหลือเฉพาะ browser demo ด้วยมือ (checklist ใน test-results §3) และเคส Tenant reject เมื่อ tenant ไม่ใช่ hardcoded (⚠️ ดู §1 ข้อ 7)
 
 ## 7. วิธีรัน (เมื่อ Scaffold แล้ว)
 
@@ -263,6 +263,8 @@ bash scripts/stt-test.sh                # STT v2: โอน session ข้าม
 bash scripts/mcp-test.sh                # MCP server (Streamable HTTP): apikey auth + scope-gated tools
 bash scripts/setup-claw.sh              # SPA: public client claw-web บังคับ PKCE S256 (idempotent)
 bash scripts/setup-apisix.sh            # gateway ทางเลือก: APISIX :9080 (standalone ไม่มี etcd) — idempotent
+                                        # หมายเหตุ: หลัง setup.sh APISIX :9080 จะรันด้วย routes ว่าง
+                                        # (404 ทุกเส้น) จนกว่า setup-apisix.sh จะเขียน config จริง
 GATEWAY=apisix bash scripts/openapi-test.sh   # ยิงชุดเดิมใส่ APISIX (74 checks ฝั่งนี้)
 docker compose up -d claw-web           # static SPA ที่ :3060 (build Login SDK ภายใน image)
 bash scripts/claw-test.sh               # SPA E2E: PKCE บังคับ, login ผ่าน Central ID, Kong 200/201, refresh, logout

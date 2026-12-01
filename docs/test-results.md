@@ -1,7 +1,7 @@
 # ผลทดสอบ POC Central Identity
 
 > วิธีรัน: `bash scripts/00-check-env.sh` แล้วรัน script ตามลำดับ (ดู README §7)
-> ผลรวมล่าสุด (2026-11-30): **17 script — 291/291 checks PASS จาก 12 test suites บน gateway สองตัว** (Kong :8000 = 215/215 · APISIX :9080 = 76/76 — openapi + claw ยิงซ้ำด้วย GATEWAY=) · ส่วน 5 setup scripts ผ่านครบ: setup-claw 13 · setup-apisix 5 · setup-stt 11 · setup-ciba 8 · setup-fintech 3 และ `00-check-env.sh` 9/9 — sweep ครบทุกชุดบน store backend **Redis**: smoke/SSO/openapi/MCP/revocation/dual-validation/mobile/CIBA/Fintech/STT v2/SPA — ดู §2 · นอกจากนี้มี browser journey ใน Edge จริง 17/17 (`tools/screenshots/claw.mjs`) และ unit test ของ SDK 3 ตัวรวม 117 เคส)
+> ผลรวมล่าสุด (2026-11-30): **17 script — 293/293 checks PASS จาก 12 test suites บน gateway สองตัว** (Kong :8000 = 216/216 · APISIX :9080 = 77/77 — openapi + claw ยิงซ้ำด้วย GATEWAY=) · ส่วน 5 setup scripts ผ่านครบ: setup-claw 13 · setup-apisix 5 · setup-stt 11 · setup-ciba 8 · setup-fintech 3 และ `00-check-env.sh` 9/9 — sweep ครบทุกชุดบน store backend **Redis**: smoke/SSO/openapi/MCP/revocation/dual-validation/mobile/CIBA/Fintech/STT v2/SPA — ดู §2 · นอกจากนี้มี browser journey ใน Edge จริง 17/17 (`tools/screenshots/claw.mjs`) และ unit test ของ SDK 3 ตัวรวม 117 เคส)
 
 ## 1. Automated scenarios (14 ข้อจาก README §8)
 
@@ -52,7 +52,7 @@
 | `stt-test.sh` | STT v2 ข้ามแอป + SSO Ticket (Buyer/CIS/Fintech + dest binding + Token Exchange + เคสปฏิเสธ + แท็บใหม่ SSO + revoke + sub คงเดิม + **response แรกของหน้า page เมื่อตั๋วตาย: เคลียร์ cookie session จริงและไม่วน redirect**) | ✅ | 2026-11-25 | PASS=42 FAIL=0 |
 | `setup-claw.sh` | SPA: public client `claw-web` (PKCE S256 + webOrigins + post-logout redirect) | ✅ | 2026-11-26 | PASS=13 FAIL=0 (idempotent — รันซ้ำผ่านเท่ากัน) |
 | `setup-apisix.sh` | APISIX gateway: generate apisix.yaml (public key + #END) + ขึ้น service | ✅ | 2026-11-30 | PASS=5 FAIL=0 (idempotent · รวมผูก optional scope orders.read ให้ cis-web เพื่อ mint token แยก aud/scope ของ openapi-test) |
-| `openapi-test.sh` (GATEWAY=apisix) | ชุดเดิมยิงใส่ APISIX :9080 — openid-connect (aud/scope ในตัว) · introspection · apikey (Lua plugin) | ✅ | 2026-11-30 | PASS=33 FAIL=0 (metrics = open item ADR-010 · รวม 2 checks แยก aud/scope ที่ gateway) |
+| `openapi-test.sh` (GATEWAY=apisix) | ชุดเดิมยิงใส่ APISIX :9080 — openid-connect (aud/scope ในตัว) · introspection · apikey (Lua plugin) | ✅ | 2026-11-30 | PASS=34 FAIL=0 (metrics = open item ADR-010 · รวม 2 checks แยก aud/scope ที่ gateway + 1 scope assertion) |
 | `claw-test.sh` (GATEWAY=apisix) | claw flow ผ่าน APISIX — ACAO-on-401/preflight wildcard ยืนยันแล้ว | ✅ | 2026-11-30 | PASS=43 FAIL=0 |
 | `claw-test.sh` | SPA E2E: curl เล่นบทเป็นเบราว์เซอร์ + SDK (static + CSP · PKCE บังคับ · login ผ่าน Central ID · CORS · Kong · refresh rotation · verifier ผิด/code ซ้ำ · logout) | ✅ | 2026-11-26 | PASS=43 FAIL=0 (รันซ้ำ 2 รอบผ่านเท่ากัน) |
 | `tools/screenshots/claw.mjs` | SPA ในเบราว์เซอร์จริง (Edge ผ่าน Playwright): login → dashboard → Kong 200/201 → refresh → reload → logout · ไม่มี console error / CSP violation | ✅ | 2026-11-26 | PASS=17 FAIL=0 (+ screenshots 31-33) |

@@ -42,12 +42,12 @@ Repo นี้เป็น template สาธารณะ — ผู้นำไ
 
 | ชุด | Kong | APISIX |
 | --- | ---- | ------ |
-| `openapi-test.sh` (33 — รวม 2 checks แยก aud/scope ที่ gateway) | 33/33 | 33/33 (metrics ผ่าน public-api — enable_export_server:false) |
+| `openapi-test.sh` (34 — รวม 2 checks แยก aud/scope ที่ gateway + 1 scope assertion) | 34/34 | 34/34 (metrics ผ่าน public-api — enable_export_server:false) |
 | `claw-test.sh` (43) | 43/43 | 43/43 |
 | ชุดอื่น 9 ชุด (ไม่ผ่าน gateway) | 127/127 | ไม่เกี่ยว |
 | `setup-apisix.sh` | — | 4/4 (รันซ้ำได้) |
 
-- รวม gateway side: **Kong 170/170 + APISIX 74/74 = 244/244** · unit test SDK 3 ตัว (48+23+auth-go) ผ่าน
+- รวม gateway side: **Kong 216/216 + APISIX 77/77 = 293/293** · unit test SDK 3 ตัว (48+23+auth-go) ผ่าน
 - `git diff` ไม่มีไฟล์ใต้ `services/` และ `packages/` — พิสูจน์ว่า gateway สลับได้โดยไม่แตะ service
 
 ## ข้อจำกัดที่ยอมรับ / follow-up

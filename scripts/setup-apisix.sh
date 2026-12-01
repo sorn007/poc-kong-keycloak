@@ -29,23 +29,27 @@ else
   rm -f "$KEY_B64"
 fi
 
-# inject public key — indent 10 ช่อง ต้องลึกกว่า `public_key: |` ที่ 8 ช่อง
-# (block scalar ที่ indent น้อยกว่า key ของมัน = YAML parse พังทันที — บทเรียนจาก spike)
-# ⚠️ match เฉพาะบรรทัด route (`public_key: __REALM_PUBLIC_KEY__`) — ห้าม match กว้าง
-#    เพราะ PEM หลายบรรทัดจะถูกพิมพ์ทับ comment อื่นที่มี marker อยู่ในบรรทัดเดียวกัน
 # Docker bind mount ไฟล์ที่ยังไม่มี = สร้าง "directory" แทนไฟล์ (trap บน clone สด / up ก่อน generate)
 # ซ่อมให้อัตโนมัติ: ถอด container ออกจาก mount แล้วลบ directory ทิ้ง
 if [ -d apisix/apisix.yaml ]; then
   echo "  พบ apisix/apisix.yaml เป็น directory (up ก่อน generate) — ซ่อมให้อัตโนมัติ"
-  docker compose rm -sf apisix >/dev/null 2>&1
-  rmdir apisix/apisix.yaml
+  docker compose rm -sf apisix
+  rmdir apisix/apisix.yaml || { echo "  ลบ apisix/apisix.yaml (directory) ไม่สำเร็จ — ตรวจว่าไม่มี process จับอยู่"; exit 1; }
 fi
+# generate apisix/apisix.yaml: แทน placeholder ทั้งสองใน awk pass เดียว
+# ⚠️ secret ห้ามใช้ env interpolation ${{...}} ใน apisix.yaml: nginx ตัด env ของ worker
+#    (default env directive) ทำให้ os.getenv อ่านไม่เจอ — inject ลงไฟล์เสมอ (เหมือน kong.yml)
 PEM_FILE="$(mktemp)"
 printf '%s\n' "$PUBLIC_PEM" >"$PEM_FILE"
-awk -v pem10="$(sed 's/^/          /' "$PEM_FILE")" \
-  '{ if ($0 ~ /public_key: __REALM_PUBLIC_KEY__$/) {
+awk -v sec="$PARTNER_001_CLIENT_SECRET" -v gwsec="$GATEWAY_SECRET" -v pem10="$(sed 's/^/          /' "$PEM_FILE")" \
+  '{ if ($0 ~ /client_secret: __INTROSPECT_CLIENT_SECRET__/) {
+       n = index($0, "__INTROSPECT_CLIENT_SECRET__")
+       print substr($0, 1, n-1) sec
+     } else if ($0 ~ /public_key: __REALM_PUBLIC_KEY__$/) {
        print "        public_key: |"
        print pem10
+     } else if ((n = index($0, "__GATEWAY_SECRET__")) > 0) {
+       print substr($0, 1, n-1) gwsec substr($0, n + 19)
      } else print }' \
   apisix/apisix.template.yaml > apisix/apisix.yaml
 rm -f "$PEM_FILE"

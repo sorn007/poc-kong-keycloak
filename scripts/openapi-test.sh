@@ -61,6 +61,8 @@ fi
 # ต้องผ่าน scope แล้วโดน aud — ไม่งั้นการบังคับ aud ที่ gateway จะไม่ถูกพิสูจน์ (Security Rule 1)
 T_CIS_ORDERS="$(pwd_token cis-web cis-user 'openid orders.read' "$CIS_CLIENT_SECRET")"
 check "aud แยกจาก scope: token มี orders.read แต่ aud=cis-api → 403" "403" "$(code -H "Authorization: Bearer $T_CIS_ORDERS" "$GATEWAY_URL/openapi/oidc/orders")"
+# assertion ซื่อสัตย์: token นี้ต้องมี orders.read จริง (ไม่งั้น 403 ที่ได้อาจมาจาก scope ไม่ใช่ aud)
+check "…token มี orders.read จริง (ยืนยันว่า 403 มาจาก aud)" "yes"   "$(jwt_payload "$T_CIS_ORDERS" | jq -e '.scope | split(" ") | index("orders.read") != null' >/dev/null 2>&1 && echo yes || echo no)"
 if [ "$GATEWAY" = "kong" ]; then
   check "…Kong: 403 ระบุ audience mismatch" "yes" "$(curl -s -H "Authorization: Bearer $T_CIS_ORDERS" "$GATEWAY_URL/openapi/oidc/orders" --max-time 15 | grep -q 'audience mismatch' && echo yes || echo no)"
 else

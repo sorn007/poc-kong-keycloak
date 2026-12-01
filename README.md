@@ -260,7 +260,7 @@ fetch(`${kongUrl}/openapi/oidc/orders`, { headers: { Authorization: `Bearer ${lo
 | 12 | Central API Keys (scope-bound, minted at the ID Portal) + custom Kong plugins (gateway OIDC/introspection) + MCP Server + portal routing + EN/TH i18n | `openapi-test.sh` 31/31 · `mcp-test.sh` 12/12 | ✅ |
 | 13 | Browser SPA (`claw-web`) + Login SDK (`@central/login-js`): Authorization Code + PKCE S256 in the browser, in-memory tokens, Buyer API through Kong | `setup-claw.sh` 13/13 · `claw-test.sh` 43/43 · real-browser journey 17/17 | ✅ |
 
-> **Status (2026-11-30):** all phases tested — **17 scripts, 291/291 checks PASS across 12 test suites on two gateways** (215/215 on Kong :8000 across all suites · 76/76 when the gateway-touching suites rerun against APISIX :9080 — select with `GATEWAY=kong|apisix`) (full sweep on the **Redis store backend**: smoke/SSO/openapi/MCP/revocation/dual-validation/mobile/CIBA/Fintech/STT v2/SPA — details in [docs/test-results.md](docs/test-results.md), Thai). **Security audit** answering the reviewer's 4 implementation questions (ticket broker storage/atomic revocation/restart, session guard coverage, STT atomic consume, token exchange authorization): [docs/SECURITY-AUDIT.md](docs/SECURITY-AUDIT.md) — restart-survival gap closed with `STORE_BACKEND=redis` (AOF persistence proven by restart test). Remaining known gaps: manual browser demo checklist (test-results §3) and the tenant-rejection case when tenant isn't hardcoded (⚠️ see §1 item 7 of that file).
+> **Status (2026-11-30):** all phases tested — **17 scripts, 293/293 checks PASS across 12 test suites on two gateways** (216/216 on Kong :8000 across all suites · 77/77 when the gateway-touching suites rerun against APISIX :9080 — select with `GATEWAY=kong|apisix`) (full sweep on the **Redis store backend**: smoke/SSO/openapi/MCP/revocation/dual-validation/mobile/CIBA/Fintech/STT v2/SPA — details in [docs/test-results.md](docs/test-results.md), Thai). **Security audit** answering the reviewer's 4 implementation questions (ticket broker storage/atomic revocation/restart, session guard coverage, STT atomic consume, token exchange authorization): [docs/SECURITY-AUDIT.md](docs/SECURITY-AUDIT.md) — restart-survival gap closed with `STORE_BACKEND=redis` (AOF persistence proven by restart test). Remaining known gaps: manual browser demo checklist (test-results §3) and the tenant-rejection case when tenant isn't hardcoded (⚠️ see §1 item 7 of that file).
 
 ## 7. How to run
 
@@ -293,6 +293,8 @@ bash scripts/stt-test.sh                # STT: cross-app session transfer + dest
 bash scripts/mcp-test.sh                # MCP server (Streamable HTTP): apikey auth + scope-gated tools
 bash scripts/setup-claw.sh              # SPA: public client claw-web with PKCE S256 enforced (idempotent)
 bash scripts/setup-apisix.sh            # alternative gateway: APISIX :9080 (standalone, no etcd) — idempotent
+                                        # note: right after setup.sh, APISIX :9080 runs with no routes
+                                        # (404 on everything) until setup-apisix.sh writes the real config
 GATEWAY=apisix bash scripts/openapi-test.sh   # run the same suite against APISIX (74 checks on this gateway)
 docker compose up -d claw-web           # static SPA on :3060 (builds the Login SDK inside the image)
 bash scripts/claw-test.sh               # SPA E2E: PKCE enforced, sign-in via Central ID, Kong 200/201, refresh, logout

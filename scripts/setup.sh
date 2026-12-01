@@ -110,8 +110,13 @@ grep -q "__INTROSPECT_CLIENT_SECRET__\|__PARTNER_RSA_PUBLIC_KEY__\|__GATEWAY_SEC
 
 # 5) ขึ้นที่เหลือ
 # APISIX ต้องมีไฟล์ config ก่อน up — ไม่งั้น Docker bind mount สร้าง "directory" แทนไฟล์
-# วาง placeholder (config ว่าง + #END) — setup-apisix.sh เขียนทับและ watcher โหลดภายใน 1 วินาที
-[ -f apisix/apisix.yaml ] || printf '# placeholder — ถูกแทนที่โดย scripts/setup-apisix.sh
+# วาง placeholder (routes ว่าง + #END — APISIX รับได้และรันต่อได้ 404 จนกว่า setup-apisix.sh
+# จะเขียน config จริง แล้ว watcher โหลดภายใน 1 วินาที)
+if [ -d apisix/apisix.yaml ]; then
+  docker compose rm -sf apisix >/dev/null 2>&1
+  rmdir apisix/apisix.yaml
+fi
+[ -f apisix/apisix.yaml ] || printf 'routes: []
 #END
 ' > apisix/apisix.yaml
 docker compose up -d

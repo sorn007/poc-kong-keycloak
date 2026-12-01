@@ -1,6 +1,6 @@
 # APISIX gateway template — scripts/setup-apisix.sh generate เป็น apisix/apisix.yaml (gitignored)
 # • public key ของ realm ถูก inject โดย setup script (indent 10 ช่อง — ต้องลึกกว่า key ของมัน)
-# • ${{PARTNER_001_CLIENT_SECRET}} อ่านจาก env ของ container (compose) — ไม่ hardcode
+# • __INTROSPECT_CLIENT_SECRET__ / __GATEWAY_SECRET__ ถูก inject โดย scripts/setup-apisix.sh — ไม่ hardcode
 # • ไฟล์ที่ generate ต้องจบด้วย #END เสมอ (ไม่มี #END = APISIX ไม่โหลด config)
 
 # ชุด plugin ที่เปิดใช้ — top-level block นี้ "แทนที่" default ทั้งชุด (replace ไม่ merge) จึงต้อง list ครบ
@@ -129,6 +129,8 @@ routes:
       proxy-rewrite:
         uri: /orders
       cors: {}
+      client-control:
+        max_body_size: 1048576
       openid-connect:
         bearer_only: true
         realm: central
@@ -187,13 +189,11 @@ routes:
     plugins:
       proxy-rewrite:
         uri: /orders
-      client-control:
-        max_body_size: 1048576
       openid-connect:
         bearer_only: true
         realm: central
         client_id: partner-001
-        client_secret: ${{PARTNER_001_CLIENT_SECRET}}
+        client_secret: __INTROSPECT_CLIENT_SECRET__
         discovery: http://keycloak:8080/realms/central/.well-known/openid-configuration
         ssl_verify: false
         introspection_endpoint: http://keycloak:8080/realms/central/protocol/openid-connect/token/introspect
@@ -275,7 +275,7 @@ routes:
       cors: {}
       central-apikey:
         validation_url: http://central-id:3000/apikeys/validate
-        gateway_secret: ${{GATEWAY_SECRET}}
+        gateway_secret: __GATEWAY_SECRET__
         key_names: apikey,X-API-Key
         read_scope: orders.read
         write_scope: orders.write
