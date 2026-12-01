@@ -12,6 +12,13 @@ set +a
 
 KC="http://localhost:8080"
 KONG="http://localhost:8000"
+# gateway ที่ชุดทดสอบยิงใส่ — เลือกด้วย env: GATEWAY=apisix bash scripts/openapi-test.sh (default: kong)
+GATEWAY="${GATEWAY:-kong}"
+case "$GATEWAY" in
+  kong)   GATEWAY_URL="$KONG" ;;
+  apisix) GATEWAY_URL="http://localhost:9080" ;;
+  *) echo "GATEWAY ต้องเป็น kong หรือ apisix (ได้: $GATEWAY)"; exit 1 ;;
+esac
 BUYER="http://localhost:3010"
 CIS="http://localhost:3020"
 REALM="central"

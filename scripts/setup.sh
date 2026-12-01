@@ -109,6 +109,11 @@ grep -q "__INTROSPECT_CLIENT_SECRET__\|__PARTNER_RSA_PUBLIC_KEY__\|__GATEWAY_SEC
   && { echo "✗ placeholder ยังไม่ถูกแทนค่าครบ"; exit 1; } || echo "✓ inject key + introspect secret + gateway secret ครบ"
 
 # 5) ขึ้นที่เหลือ
+# APISIX ต้องมีไฟล์ config ก่อน up — ไม่งั้น Docker bind mount สร้าง "directory" แทนไฟล์
+# วาง placeholder (config ว่าง + #END) — setup-apisix.sh เขียนทับและ watcher โหลดภายใน 1 วินาที
+[ -f apisix/apisix.yaml ] || printf '# placeholder — ถูกแทนที่โดย scripts/setup-apisix.sh
+#END
+' > apisix/apisix.yaml
 docker compose up -d
 echo
 echo "✓ ตั้งค่าครบ — ต่อไปรัน bash scripts/10-keycloak-smoke.sh"

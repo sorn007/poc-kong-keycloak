@@ -267,6 +267,25 @@ services:
       - keycloak
     networks: [central-net]
 
+  # APISIX — gateway ทางเลือก (standalone file-driven ไม่มี etcd — ADR-010)
+  # รันคู่กับ Kong (:9080 vs :8000) ชี้ service เดิม · ต้องรัน scripts/setup-apisix.sh ก่อน up ครั้งแรก
+  # (apisix/apisix.yaml เป็น generated file — gitignored เหมือน kong.yml)
+  apisix:
+    image: apache/apisix:3.21.0-debian
+    container_name: poc-apisix
+    environment:
+      PARTNER_001_CLIENT_SECRET: ${PARTNER_001_CLIENT_SECRET}
+      GATEWAY_SECRET: ${GATEWAY_SECRET}
+    ports:
+      - "9080:9080"
+    volumes:
+      - ./apisix/config.yaml:/usr/local/apisix/conf/config.yaml:ro
+      - ./apisix/apisix.yaml:/usr/local/apisix/conf/apisix.yaml:ro
+      - ./apisix/custom:/usr/local/custom:ro
+    depends_on:
+      - keycloak
+    networks: [central-net]
+
 volumes:
   pgdata:
   redis_data:

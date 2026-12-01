@@ -1,0 +1,14 @@
+apisix:
+  node_listen:
+    - port: 9080
+  # custom plugin (central-apikey) — โครง dir ต้องมี apisix/plugins/ ต่อท้าย path นี้
+  extra_lua_path: /usr/local/custom/?.lua
+# prometheus: ปิด export server แยก — เสิร์ฟ metrics ผ่าน public-api route บน data plane แทน
+# (ค่า default true ทำให้ public-api route ตอบ 404 — สาเหตุของ open item ใน ADR-010)
+plugin_attr:
+  prometheus:
+    enable_export_server: false
+deployment:
+  role: data_plane
+  role_data_plane:
+    config_provider: yaml
