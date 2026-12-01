@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Phase 6-7 — Open API ผ่าน Kong Gateway (:8000)
+# Phase 6-7 — Open API ผ่าน gateway (GATEWAY=kong :8000 | apisix :9080)
 # jwt plugin (signature+iss ที่ gateway) · key-auth · rate-limiting
 # aud/scope ยังถูกตรวจซ้ำที่ Guard ของ service เสมอ (defense in depth)
 source "$(dirname "$0")/_lib.sh"
 require_jq
+echo "gateway: $GATEWAY → $GATEWAY_URL"
 
 if [ "$GATEWAY" = "kong" ]; then
   wait_for "Kong admin" "http://localhost:8001/" 60
@@ -19,12 +20,12 @@ T_CIS="$(pwd_token cis-web cis-user 'openid projects.read' "$CIS_CLIENT_SECRET")
 T_BUYER="$(pwd_token buyer-web buyer-user 'openid orders.read')"
 
 # --- Route หลัก /openapi/buyer (jwt plugin) ---
-check "ไม่มี Authorization → Kong jwt ปฏิเสธ 401" "401" "$(code "$GATEWAY_URL/openapi/buyer/orders")"
-check "partner token ผ่าน Kong → Buyer /orders 200" "200" "$(code -H "Authorization: Bearer $T_PARTNER" "$GATEWAY_URL/openapi/buyer/orders")"
-check "cis token (aud=cis-api) ผ่าน Kong แต่ Buyer Guard ปฏิเสธ 401" "401" "$(code -H "Authorization: Bearer $T_CIS" "$GATEWAY_URL/openapi/buyer/orders")"
+check "ไม่มี Authorization → jwt ปฏิเสธ 401" "401" "$(code "$GATEWAY_URL/openapi/buyer/orders")"
+check "partner token ผ่าน gateway → Buyer /orders 200" "200" "$(code -H "Authorization: Bearer $T_PARTNER" "$GATEWAY_URL/openapi/buyer/orders")"
+check "cis token (aud=cis-api) ผ่าน gateway แต่ Buyer Guard ปฏิเสธ 401" "401" "$(code -H "Authorization: Bearer $T_CIS" "$GATEWAY_URL/openapi/buyer/orders")"
 
 # --- Route key-auth /openapi/keyauth ---
-check "keyauth: ไม่มี apikey → Kong ปฏิเสธ 401" "401" "$(code "$GATEWAY_URL/openapi/keyauth/orders" -H "Authorization: Bearer $T_BUYER")"
+check "keyauth: ไม่มี apikey → ปฏิเสธ 401" "401" "$(code "$GATEWAY_URL/openapi/keyauth/orders" -H "Authorization: Bearer $T_BUYER")"
 check "keyauth: apikey ถูกต้อง + bearer token → 200" "200" "$(code "$GATEWAY_URL/openapi/keyauth/orders" -H "apikey: partner-001-demo-key" -H "Authorization: Bearer $T_BUYER")"
 check "keyauth: apikey ผิด → 401" "401" "$(code "$GATEWAY_URL/openapi/keyauth/orders" -H "apikey: wrong-key" -H "Authorization: Bearer $T_BUYER")"
 
@@ -74,14 +75,14 @@ check "introspect: ไม่มี token → 401" "401" "$(code "$OIDC_INT")"
 check "introspect: token active → ผ่าน 200" "200" "$(code -H "Authorization: Bearer $T_PARTNER" "$OIDC_INT")"
 
 # --- Portal ผ่าน Kong (single entry point demo) ---
-check "portal-id ผ่าน Kong (:8000/portal/id) → 200" "200" "$(code "$GATEWAY_URL/portal/id")"
-check "portal-buyer ผ่าน Kong (:8000/portal/buyer) → 200" "200" "$(code "$GATEWAY_URL/portal/buyer")"
-check "portal-cis ผ่าน Kong (:8000/portal/cis) → 200" "200" "$(code "$GATEWAY_URL/portal/cis")"
+check "portal-id ผ่าน gateway ($GATEWAY_URL/portal/id) → 200" "200" "$(code "$GATEWAY_URL/portal/id")"
+check "portal-buyer ผ่าน gateway ($GATEWAY_URL/portal/buyer) → 200" "200" "$(code "$GATEWAY_URL/portal/buyer")"
+check "portal-cis ผ่าน gateway ($GATEWAY_URL/portal/cis) → 200" "200" "$(code "$GATEWAY_URL/portal/cis")"
 
 # --- Request size limiting (1MB) ---
 BIG="$(mktemp)"
 head -c 2097152 /dev/zero | tr '\0' 'a' > "$BIG"
-check "request-size: payload 2MB → Kong ปฏิเสธ 413" "413" "$(code -X POST -H "Authorization: Bearer $T_BUYER" --data-binary @"$BIG" -H "Content-Type: text/plain" "$GATEWAY_URL/openapi/buyer/orders")"
+check "request-size: payload 2MB → ปฏิเสธ 413" "413" "$(code -X POST -H "Authorization: Bearer $T_BUYER" --data-binary @"$BIG" -H "Content-Type: text/plain" "$GATEWAY_URL/openapi/buyer/orders")"
 rm -f "$BIG"
 
 # --- CORS preflight ---
@@ -93,9 +94,9 @@ if [ "$GATEWAY" = "kong" ]; then
   PROM="$(curl -s "http://localhost:8100/metrics" --max-time 15)"
   check "prometheus: kong_http_requests_total ตรวจสอบได้ (per service/route/status)" "yes" "$(echo "$PROM" | grep -q 'kong_http_requests_total' && echo yes || echo no)"
 else
-  # open item ADR-010: public-api endpoint ยังไม่เปิดใน standalone minimal (spike: 404)
+  # metrics ผ่าน public-api route (ปิด enable_export_server — ดู ADR-010; เทียบ Kong :8100)
   PROM="$(curl -s "$GATEWAY_URL/apisix/prometheus/metrics" --max-time 15)"
-  check "prometheus (apisix): ยังไม่เปิดใน standalone minimal — open item ADR-010" "open" "$(echo "$PROM" | grep -q 'apisix_' && echo works || echo open)"
+  check "prometheus (apisix): apisix_ metrics ผ่าน public-api" "yes" "$(echo "$PROM" | grep -q '^apisix_' && echo yes || echo no)"
 fi
 
 # --- Introspect revoke path (ท้ายสุด — revoke ทำให้ T_PARTNER ตาย) ---

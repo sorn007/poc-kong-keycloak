@@ -26,7 +26,7 @@ Repo นี้เป็น template สาธารณะ — ผู้นำไ
 | introspection + cache + fail-closed | เขียนเอง (oidc-introspect) | ในตัว (`introspection_endpoint` + `introspection_interval`) ✓ — cache 10s, ล่ม → 503 | |
 | Central API Key + gateway-trust headers | เขียนเอง (central-apikey) | **เขียนเอง** (port — ไฟล์จริง 116 บรรทัด — contract เดิมทุกพฤติกรรม: validate endpoint/cache 15s/503/401/403/trust headers) | ของเฉพาะ POC — gateway ไหนก็ต้องเขียน |
 | JWKS live + kid rotation ที่ gateway | เขียนเอง ✓ | ❌ ไม่ได้ใน topology นี้ | discovery ชี้ `localhost:8080` (KC_HOSTNAME) ซึ่ง container ไปไม่ถึง + schema ไม่มี `jwks_uri` override → ใช้ `public_key` ฝัง (rotation = re-run setup เหมือน Kong) |
-| metrics | ในตัว (:8100 status listener) | ⚠️ **open item** — public-api + global rule ยังตอบ 404 ใน minimal standalone | ยังไม่ block งาน — Kong คงเป็นฝั่ง metrics |
+| metrics | ในตัว (:8100 status listener) | ✅ ในตัว — เสิร์ฟผ่าน public-api route บน :9080 (สำคัญ: ต้องตั้ง `plugin_attr.prometheus.enable_export_server: false` ใน config.yaml ไม่งั้น public-api ตอบ 404 เพราะ metrics ไปอยู่ที่ export server แยก) — 156 metric lines ยืนยันแล้ว |
 
 **ต้นทุน plugin ที่เขียนเอง:** Kong 3 ตัว (oidc-central ~169, oidc-introspect ~68, central-apikey ~110 บรรทัด + shared lib) · APISIX 1 ตัว (central-apikey ~90 บรรทัด) — **จำนวนลดจาก 3 → 1** และ OIDC ฝั่ง APISIX ได้จากของในตัว
 
@@ -42,7 +42,7 @@ Repo นี้เป็น template สาธารณะ — ผู้นำไ
 
 | ชุด | Kong | APISIX |
 | --- | ---- | ------ |
-| `openapi-test.sh` (33 — รวม 2 checks แยก aud/scope ที่ gateway) | 33/33 | 33/33 (metrics เป็น open item) |
+| `openapi-test.sh` (33 — รวม 2 checks แยก aud/scope ที่ gateway) | 33/33 | 33/33 (metrics ผ่าน public-api — enable_export_server:false) |
 | `claw-test.sh` (43) | 43/43 | 43/43 |
 | ชุดอื่น 9 ชุด (ไม่ผ่าน gateway) | 127/127 | ไม่เกี่ยว |
 | `setup-apisix.sh` | — | 4/4 (รันซ้ำได้) |
@@ -52,6 +52,5 @@ Repo นี้เป็น template สาธารณะ — ผู้นำไ
 
 ## ข้อจำกัดที่ยอมรับ / follow-up
 
-- metrics endpoint ของ APISIX (ข้อ 6 ตารางข้างบน)
 - JWKS rotation ฝั่ง APISIX ต้อง re-run setup script (เหมือน Kong ปัจจุบัน) — ถ้าอนาคตเอา KC_HOSTNAME ออก/ใช้ hostname จริง จะกลับไปใช้ `use_jwks` ได้
 - ผู้ใช้ template เลือกได้ว่าจะเปิดทั้งสอง gateway หรือแค่ตัวใดตัวหนึ่ง (`docker compose up -d kong apisix`)

@@ -138,6 +138,8 @@ routes:
         ssl_verify: false
         public_key: __REALM_PUBLIC_KEY__
         token_signing_alg_values_expected: RS256
+        # ห้ามส่ง token ซ้ำเป็น X-Access-Token ให้ upstream (parity กับ Kong oidc-central)
+        set_access_token_header: false
         claim_validator:
           issuer:
             valid_issuers:
@@ -169,6 +171,7 @@ routes:
         ssl_verify: false
         public_key: __REALM_PUBLIC_KEY__
         token_signing_alg_values_expected: RS256
+        set_access_token_header: false
         claim_validator:
           issuer:
             valid_issuers:
@@ -184,6 +187,8 @@ routes:
     plugins:
       proxy-rewrite:
         uri: /orders
+      client-control:
+        max_body_size: 1048576
       openid-connect:
         bearer_only: true
         realm: central
@@ -194,6 +199,7 @@ routes:
         introspection_endpoint: http://keycloak:8080/realms/central/protocol/openid-connect/token/introspect
         introspection_endpoint_auth_method: client_secret_post
         introspection_interval: 10
+        set_access_token_header: false
         claim_validator:
           issuer:
             valid_issuers:
@@ -211,6 +217,8 @@ routes:
       proxy-rewrite:
         uri: /orders
       cors: {}
+      client-control:
+        max_body_size: 1048576
       key-auth: {}
   - uri: /openapi/ratelimit/orders
     upstream:

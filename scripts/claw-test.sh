@@ -13,6 +13,7 @@
 # (การทำงานของ "SDK ในเบราว์เซอร์จริง" ตรวจแยกด้วย tools/screenshots/claw.mjs)
 source "$(dirname "$0")/_lib.sh"
 require_jq
+echo "gateway: $GATEWAY → $GATEWAY_URL"
 
 wait_for "Keycloak discovery" "$ISSUER/.well-known/openid-configuration" 180 || exit 1
 wait_for "claw-web :3060" "http://localhost:3060/" 60 || exit 1

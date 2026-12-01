@@ -190,8 +190,8 @@ poc-kong-keycloak/
 │   ├── setup-fintech.sh / fintech-test.sh ← Embedded Login + brute force
 │   ├── setup-stt.sh / stt-test.sh   ← STT cross-app + SSO ticket + global logout
 │   ├── mcp-test.sh                  ← MCP server: apikey auth + scope-gated tools
-│   └── setup-apisix.sh              ← alternative gateway (APISIX :9080) — idempotent
-│   ├── setup-claw.sh / claw-test.sh ← SPA (claw-web + Login SDK): client config + E2E
+│   ├── setup-apisix.sh              ← alternative gateway (APISIX :9080) — idempotent
+│   └── setup-claw.sh / claw-test.sh ← SPA (claw-web + Login SDK): client config + E2E
 ├── tools/screenshots/               ← Playwright scripts that regenerate docs/screenshots
 └── docs/
     ├── test-results.md              ← per-scenario test log (Thai)
@@ -260,7 +260,7 @@ fetch(`${kongUrl}/openapi/oidc/orders`, { headers: { Authorization: `Bearer ${lo
 | 12 | Central API Keys (scope-bound, minted at the ID Portal) + custom Kong plugins (gateway OIDC/introspection) + MCP Server + portal routing + EN/TH i18n | `openapi-test.sh` 31/31 · `mcp-test.sh` 12/12 | ✅ |
 | 13 | Browser SPA (`claw-web`) + Login SDK (`@central/login-js`): Authorization Code + PKCE S256 in the browser, in-memory tokens, Buyer API through Kong | `setup-claw.sh` 13/13 · `claw-test.sh` 43/43 · real-browser journey 17/17 | ✅ |
 
-> **Status (2026-11-30):** all phases tested — **17 scripts, 291/291 checks PASS across 12 test suites on two gateways** (Kong :8000 = 215/215 · APISIX :9080 = 76/76 — same suites, gateway chosen with `GATEWAY=kong|apisix`) (full sweep on the **Redis store backend**: smoke/SSO/openapi/MCP/revocation/dual-validation/mobile/CIBA/Fintech/STT v2/SPA — details in [docs/test-results.md](docs/test-results.md), Thai). **Security audit** answering the reviewer's 4 implementation questions (ticket broker storage/atomic revocation/restart, session guard coverage, STT atomic consume, token exchange authorization): [docs/SECURITY-AUDIT.md](docs/SECURITY-AUDIT.md) — restart-survival gap closed with `STORE_BACKEND=redis` (AOF persistence proven by restart test). Remaining known gaps: manual browser demo checklist (test-results §3) and the tenant-rejection case when tenant isn't hardcoded (⚠️ see §1 item 7 of that file).
+> **Status (2026-11-30):** all phases tested — **17 scripts, 291/291 checks PASS across 12 test suites on two gateways** (215/215 on Kong :8000 across all suites · 76/76 when the gateway-touching suites rerun against APISIX :9080 — select with `GATEWAY=kong|apisix`) (full sweep on the **Redis store backend**: smoke/SSO/openapi/MCP/revocation/dual-validation/mobile/CIBA/Fintech/STT v2/SPA — details in [docs/test-results.md](docs/test-results.md), Thai). **Security audit** answering the reviewer's 4 implementation questions (ticket broker storage/atomic revocation/restart, session guard coverage, STT atomic consume, token exchange authorization): [docs/SECURITY-AUDIT.md](docs/SECURITY-AUDIT.md) — restart-survival gap closed with `STORE_BACKEND=redis` (AOF persistence proven by restart test). Remaining known gaps: manual browser demo checklist (test-results §3) and the tenant-rejection case when tenant isn't hardcoded (⚠️ see §1 item 7 of that file).
 
 ## 7. How to run
 
